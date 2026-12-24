@@ -26,7 +26,7 @@ dialog::backdrop{background:#000b}dialog img{width:240px;height:240px;object-fit
 .drawn li{display:flex;gap:10px;align-items:center;padding:6px 2px;border-top:1px solid #0c3b2e22;font-size:14px}
 .drawn img{width:44px;height:44px;border-radius:8px;background:#fff;object-fit:contain;flex:none}.drawn small{display:block;opacity:.65}
 .drawn li:first-child{background:#ffd66655}
-.tabs{display:none}button{touch-action:manipulation;min-height:44px}
+summary{cursor:pointer;padding:8px;font-size:14px;opacity:.7}details button{display:block;margin:18px auto}#ask button{display:block;width:100%;margin:12px 0 0;padding:14px;user-select:none;-webkit-user-select:none}#ask input{text-align:center;font-size:24px}button{touch-action:manipulation;min-height:44px}
 .wheel{width:min(100%,600px,max(240px,100dvh - 230px));min-width:0}
 @media(max-width:759px){
 h1{font-size:clamp(19px,5.8vw,28px);padding:10px 0 2px}#msg{font-size:13px}.pin{top:-8px;border-width:14px 14px 0;border-top-width:30px}
@@ -34,9 +34,6 @@ h1{font-size:clamp(19px,5.8vw,28px);padding:10px 0 2px}#msg{font-size:13px}.pin{
 #login button,#team .box>button{width:100%;margin:6px 0;padding:14px}
 #spin{width:100%;font-size:26px;min-height:62px;margin:2px 0 8px}
 .drawn{max-height:none}
-.tabs{display:flex;gap:8px;position:sticky;top:env(safe-area-inset-top,0px);z-index:2;background:#0c3b2e;padding:6px 0}
-.tabs button{flex:1;margin:0;background:#ffffff22;color:#fff}.tabs button.on{background:#ffd666;color:#0c3b2e}
-#team:not(.hist) .cols>.box:last-child,#team.hist .cols>.box:first-child{display:none}
 table{font-size:14px}td{padding:8px 3px}td img{width:44px;height:44px}
 dialog{width:94vw;padding:18px 14px}dialog img{width:min(62vw,240px);height:min(62vw,240px)}dialog button{width:100%;padding:16px;margin:14px 0 0}
 }
@@ -49,10 +46,10 @@ dialog{width:94vw;padding:18px 14px}dialog img{width:min(62vw,240px);height:min(
  <button class="green" data-go="team">📋 เครื่องทีมบูธ (ดูสต็อก)</button>
 </section>
 <section id="play" hidden><div class="cols"><div><div class="wheel"><canvas id="c" width="720" height="720" aria-label="วงล้อสุ่มของรางวัล"></canvas><div class="pin"></div></div><button id="spin" class="red">หมุนวงล้อ</button></div><aside class="box"><b class="count"></b><ul class="drawn"></ul></aside></div></section>
-<section id="team" hidden><div class="tabs"><button class="on">คงเหลือ</button><button>ออกแล้ว</button></div><div class="cols"><div class="box"><b id="left"></b><table><thead><tr><th>ของรางวัล (แตะรูปเพื่อเปลี่ยน)</th><th>เหลือ</th><th>โอกาสได้</th></tr></thead><tbody id="list"></tbody></table></div>
-<div class="box"><b class="count"></b><ul class="drawn"></ul><button id="undo" class="green">ยกเลิกรอบล่าสุด</button><button id="reset" class="red">เริ่มใหม่ทั้งหมด</button></div></div></section>
+<section id="team" hidden><div class="box"><b id="left"></b><table><thead><tr><th>ของรางวัล (แตะรูปเพื่อเปลี่ยน)</th><th>เหลือ</th><th>โอกาสได้</th></tr></thead><tbody id="list"></tbody></table></div>
+<details class="box"><summary>⚙️ แก้ไขข้อมูล</summary><button id="undo" class="green">ยกเลิกรอบล่าสุด</button><button id="reset" class="red">เริ่มใหม่ทั้งหมด</button></details></section>
 <button id="exit" hidden style="font-size:12px;opacity:.6;margin-top:30px">เปลี่ยนหน้าจอ</button>
-<input id="file" type="file" accept="image/*" hidden><dialog id="dlg"></dialog>
+<input id="file" type="file" accept="image/*" hidden><dialog id="dlg"></dialog><dialog id="ask"><p></p><input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="ใส่รหัส"><div id="bad" role="alert" style="color:#c8202f;min-height:24px"></div><button class="red">ยืนยัน</button><button class="green">ยกเลิก</button></dialog>
 <script>
 // [ชื่อ, จำนวน, หน่วย]
 const P=[['แปรงสีฟัน',2,'ชิ้น'],['กระจก',8,'ชิ้น'],['กระเป๋าใส่เหรียญ',8,'ชิ้น'],['หวี',6,'ชิ้น'],['กระเป๋าใบเล็ก',8,'ชิ้น'],['ผ้าเช็ดหน้า',12,'ชิ้น'],['กระเป๋าใบใหญ่',12,'ชิ้น'],['กระเป๋าใส่เครื่องสำอาง',8,'ชิ้น'],['ขนมเลย์',12,'ห่อ'],['ขนมคอนเน่',12,'ห่อ'],['ขนมสแน็คแจ็ค',12,'ห่อ'],['ขนม GO CHOCO',12,'ซอง'],['ขนมทิวลี่',12,'ซอง'],['ขนม OREO',13,'ซอง'],['ยำยำช้างน้อย',20,'ห่อ'],['น้ำส้ม',6,'ขวด'],['น้ำยาซักผ้า',12,'ซอง'],['ปากกา',30,'ด้าม'],['กระดาษโน้ต',30,'ชิ้น']];
@@ -160,8 +157,17 @@ $('spin').onclick=async()=>{
   $('dlg').innerHTML=`<div>ยินดีด้วย คุณได้รับ</div><img src="${src(win)}" alt=""><b>${P[win][0]}</b><div>จำนวน 1 ${P[win][2]}</div><button class="green" onclick="dlg.close()">รับของรางวัลแล้ว</button>`;$('dlg').showModal();$('dlg').onclose=()=>{S=after;busy=false;rot=0;ui();sync()}};
  requestAnimationFrame(step)};
 async function edit(fn){busy=true;say('กำลังบันทึก...');try{S=await change('stock.json',fresh,fn);say('บันทึกแล้ว')}catch(e){say('⚠️ '+e.message)}busy=false;ui()}
-$('undo').onclick=()=>{const last=S.h.at(-1);if(last&&confirm(`คืน "${P[last.i][0]}" เข้าสต็อก?`))edit(s=>{const h=s.h.pop();if(!h)return false;s.q[h.i]++})};
-$('reset').onclick=()=>{if(confirm('ล้างผลสุ่มและคืนของรางวัลครบทุกเครื่อง?'))edit(s=>{Object.assign(s,{q:fresh().q,h:[]})})};
+// รหัสสำหรับปุ่มลบข้อมูล
+function ask(text,yes){
+ const d=$('ask'),[ok,no]=d.querySelectorAll('button'),pin=$('pin');
+ d.querySelector('p').textContent=text;pin.value='';$('bad').textContent='';
+ no.onclick=()=>d.close();
+ ok.onclick=()=>{if(pin.value!=='123456'){$('bad').textContent='รหัสไม่ถูกต้อง';pin.value='';return pin.focus()}
+  d.close();$('team').querySelector('details').open=false;yes()};
+ pin.onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();ok.click()}};
+ d.showModal();pin.focus()}
+$('undo').onclick=()=>{const last=S.h.at(-1);if(last)ask(`คืน "${P[last.i][0]}" เข้าสต็อก?`,()=>edit(s=>{const v=s.h.at(-1);if(!v||v.i!=last.i)return false;s.h.pop();s.q[v.i]++}))};
+$('reset').onclick=()=>ask('ล้างผลสุ่มทั้งหมดและคืนของรางวัลครบทุกเครื่อง',()=>edit(s=>{Object.assign(s,{q:fresh().q,h:[]})}));
 $('list').onclick=e=>{if(e.target.dataset.i){editing=+e.target.dataset.i;$('file').click()}};
 $('file').onchange=async e=>{
  const f=e.target.files[0];if(!f)return;busy=true;say('กำลังอัปโหลดรูป...');
@@ -195,6 +201,5 @@ $('exit').onclick=()=>{if(busy)return;clearInterval(timer);LS('dd_mode','');$(mo
 $('token').value=LS('dd_token');
 $('repo').value=LS('dd_repo')||(location.hostname.endsWith('github.io')?location.hostname.split('.')[0]+'/'+location.pathname.split('/')[1]:'');
 $('setup').hidden=!!($('token').value&&$('repo').value);
-document.querySelectorAll('.tabs button').forEach((b,n,all)=>b.onclick=()=>{$('team').classList.toggle('hist',n==1);all.forEach(a=>a.classList.toggle('on',a==b))});
 loadPics();if(LS('dd_mode'))go(LS('dd_mode'));
 </script></body></html>
