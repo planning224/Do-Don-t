@@ -14,7 +14,7 @@ input{font:300 16px Mitr,sans-serif;width:100%;padding:10px;margin:4px 0;border:
 .pin{position:absolute;left:50%;top:-10px;transform:translateX(-50%);border:18px solid transparent;border-top:38px solid #ffd666;border-bottom:0}
 #spin{width:min(100%,360px);font-size:28px;padding:16px;box-shadow:0 6px 0 #7d0f19}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:5px 3px;border-top:1px solid #0c3b2e22;text-align:right}td:first-child,th:first-child{text-align:left}
-td img{width:46px;height:46px;border-radius:8px;vertical-align:middle;margin-right:8px;cursor:pointer;object-fit:cover}
+td img{background:#fff;width:46px;height:46px;border-radius:8px;vertical-align:middle;margin-right:8px;cursor:pointer;object-fit:cover}
 tr.out{opacity:.35}
 ol{text-align:left;font-size:14px;padding-left:40px;max-height:240px;overflow:auto}
 dialog{margin:auto;border:6px solid #c8202f;border-radius:24px;padding:20px;text-align:center;width:min(92vw,400px);background:#fffaf0;color:#23302b;font-family:Mitr,sans-serif}
@@ -87,7 +87,7 @@ async function branch(){
 async function read(f){
  const res=await gh(`/contents/${f}?ref=data`);if(res.status==404)return{};
  if(!res.ok)throw Error('อ่านข้อมูลไม่สำเร็จ');
- const j=await res.json();return{data:JSON.parse(atob(j.content.replace(/\n/g,''))),sha:j.sha}}
+ const j=await res.json();if(!j.content)j.content=(await(await gh('/git/blobs/'+j.sha)).json()).content;return{data:JSON.parse(atob(j.content.replace(/\n/g,''))),sha:j.sha}}
 // อ่านค่าล่าสุด → แก้ → บันทึก ถ้ามีเครื่องอื่นบันทึกก่อนจะลองใหม่
 async function change(f,first,fn){
  for(let n=0;n<4;n++){
@@ -110,7 +110,7 @@ function draw(){
  S.q.forEach((q,i)=>{if(!q)return;const w=q/t*TAU;
   x.fillStyle=['#c8202f','#fffaf0','#1d6b4f','#ffd666'][n++%4];x.beginPath();x.moveTo(0,0);x.arc(0,0,334,a,a+w);x.fill();
   const s=Math.min(90,w*262*.9);
-  if(s>14&&pics[i]?.complete){x.save();x.rotate(a+w/2);x.translate(272,0);x.rotate(Math.PI/2);x.fillStyle='#fff';x.beginPath();x.arc(0,0,s/2+2,0,TAU);x.fill();x.drawImage(pics[i],-s*.4,-s*.4,s*.8,s*.8);x.restore()}
+  if(s>14&&pics[i]?.complete){x.save();x.rotate(a+w/2);x.translate(272,0);x.rotate(Math.PI/2);x.fillStyle='#fff';x.beginPath();x.arc(0,0,s/2+2,0,TAU);x.fill();x.clip();x.drawImage(pics[i],-s*.37,-s*.37,s*.74,s*.74);x.restore()}
   a+=w});
  x.restore();x.fillStyle='#fffaf0';x.beginPath();x.arc(0,0,70,0,TAU);x.fill();x.font='72px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('🎅',0,6);x.restore()}
 function ui(){
@@ -122,16 +122,17 @@ function ui(){
 function rand(n){const a=new Uint32Array(1),m=Math.floor(4294967296/n)*n;do crypto.getRandomValues(a);while(a[0]>=m);return a[0]%n}
 $('spin').onclick=async()=>{
  if(busy)return;busy=true;$('spin').disabled=true;say('กำลังสุ่ม...');
- let win,before;
+ let win,before,saving=true,last=performance.now();
+ const pre=now=>{if(!saving)return;rot+=Math.max(0,now-last)*.015;last=now;draw();requestAnimationFrame(pre)};requestAnimationFrame(pre);
  try{await change('stock.json',fresh,s=>{
    let t=s.q.reduce((a,b)=>a+b,0);before={...s,q:[...s.q]};win=undefined;if(!t)return false;
    let k=rand(t);win=0;while(k>=s.q[win])k-=s.q[win++];
    s.q[win]--;s.h.push({i:win,t:new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'})})})}
- catch(e){busy=false;ui();return say('⚠️ '+(e.message||'ไม่มีอินเทอร์เน็ต'))}
- if(win===undefined){busy=false;S=before;return ui()}
+ catch(e){saving=false;busy=false;rot=0;ui();return say('⚠️ '+(e.message||'ไม่มีอินเทอร์เน็ต'))}
+ saving=false;if(win===undefined){busy=false;rot=0;S=before;return ui()}
  S=before;say('');draw();
- const t=total(),acc=S.q.slice(0,win).reduce((a,b)=>a+b,0),to=TAU*7-(acc+S.q[win]*(.15+Math.random()*.7))/t*TAU,from=rot%TAU,start=performance.now();
- const step=now=>{const k=Math.max(0,Math.min(1,(now-start)/5000));rot=from+(to-from)*(1-Math.pow(1-k,4));draw();if(k<1)return requestAnimationFrame(step);
+ const t=total(),acc=S.q.slice(0,win).reduce((a,b)=>a+b,0),to=TAU*3-(acc+S.q[win]*(.15+Math.random()*.7))/t*TAU,from=rot%TAU,start=performance.now();
+ const step=now=>{const k=Math.max(0,Math.min(1,(now-start)/2000));rot=from+(to-from)*(1-Math.pow(1-k,3));draw();if(k<1)return requestAnimationFrame(step);
   $('dlg').innerHTML=`<div>ยินดีด้วย คุณได้รับ</div><img src="${src(win)}" alt=""><b>${P[win][0]}</b><div>จำนวน 1 ${P[win][2]}</div><button class="green" onclick="dlg.close()">รับของรางวัลแล้ว</button>`;$('dlg').showModal()};
  requestAnimationFrame(step)};
 $('dlg').onclose=()=>{busy=false;rot=0;sync()};
@@ -141,11 +142,22 @@ $('reset').onclick=()=>{if(confirm('ล้างผลสุ่มและค�
 $('list').onclick=e=>{if(e.target.dataset.i){editing=+e.target.dataset.i;$('file').click()}};
 $('file').onchange=async e=>{
  const f=e.target.files[0];if(!f)return;busy=true;say('กำลังอัปโหลดรูป...');
- try{const b=await createImageBitmap(f),c=document.createElement('canvas'),m=Math.min(b.width,b.height);c.width=c.height=300;
-  c.getContext('2d').drawImage(b,(b.width-m)/2,(b.height-m)/2,m,m,0,0,300,300);const u=c.toDataURL('image/jpeg',.8);
+ try{const u=await toPng(f);
   await change('pics.json',()=>({}),p=>{p[editing]=u});await change('stock.json',fresh,s=>{s.pv++})}
  catch(err){say('⚠️ เปลี่ยนรูปไม่สำเร็จ')}
  e.target.value='';busy=false;sync()};
+// ย่อให้เห็นครบทั้งภาพ ลบพื้นหลังสีเรียบรอบขอบเป็นสีขาว แล้วบันทึกเป็น PNG
+async function toPng(f){
+ const b=await createImageBitmap(f),k=220/Math.max(b.width,b.height),w=Math.max(1,Math.round(b.width*k)),ht=Math.max(1,Math.round(b.height*k)),
+ a=document.createElement('canvas'),c=document.createElement('canvas');a.width=w;a.height=ht;c.width=c.height=240;
+ const g=a.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,ht);g.drawImage(b,0,0,w,ht);
+ const im=g.getImageData(0,0,w,ht),p=im.data,ref=[p[0],p[1],p[2]],seen=new Uint8Array(w*ht),st=[];
+ for(let i=0;i<w;i++)st.push(i,(ht-1)*w+i);for(let i=0;i<ht;i++)st.push(i*w,i*w+w-1);
+ while(st.length){const i=st.pop();if(seen[i])continue;seen[i]=1;const j=i*4;
+  if(Math.hypot(p[j]-ref[0],p[j+1]-ref[1],p[j+2]-ref[2])>36)continue;p[j]=p[j+1]=p[j+2]=255;
+  if(i%w)st.push(i-1);if(i%w<w-1)st.push(i+1);if(i>=w)st.push(i-w);if(i<w*(ht-1))st.push(i+w)}
+ g.putImageData(im,0,0);const d=c.getContext('2d');d.fillStyle='#fff';d.fillRect(0,0,240,240);d.drawImage(a,(240-w)/2,(240-ht)/2);
+ return c.toDataURL('image/png')}
 async function go(m){
  if(!$('token').value.trim()||!$('repo').value.includes('/'))return say('กรุณาใส่ Token และ ชื่อผู้ใช้/repo');
  say('กำลังเชื่อมต่อ...');
