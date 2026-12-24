@@ -1,0 +1,158 @@
+<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>วงล้อกิจกรรม Do&amp;Don't</title>
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@300;500;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}[hidden]{display:none!important}
+body{font-family:Mitr,sans-serif;font-weight:300;background:#0c3b2e radial-gradient(#ffffff55 1.5px,transparent 2px) 0 0/46px 46px;color:#fffaf0;padding:env(safe-area-inset-top) 12px calc(24px + env(safe-area-inset-bottom));text-align:center}
+h1{font-size:clamp(24px,6vw,40px);font-weight:600;color:#ffd666;padding:14px 0 6px}
+button,.btn{font:500 17px Mitr,sans-serif;border:0;border-radius:40px;padding:11px 20px;cursor:pointer;background:#fffaf0;color:#0c3b2e;margin:5px}
+button:disabled{opacity:.5}
+.box{max-width:680px;margin:12px auto;background:#fffaf0;color:#23302b;border-radius:18px;padding:14px}
+input{font:300 16px Mitr,sans-serif;width:100%;padding:10px;margin:4px 0;border:1px solid #9ab;border-radius:10px}
+.red{background:#c8202f;color:#fff}.green{background:#0c3b2e;color:#fff}
+.wheel{position:relative;width:min(100%,600px,72vh);min-width:min(100%,340px);margin:16px auto}canvas{display:block;width:100%}
+.pin{position:absolute;left:50%;top:-10px;transform:translateX(-50%);border:18px solid transparent;border-top:38px solid #ffd666;border-bottom:0}
+#spin{width:min(100%,360px);font-size:28px;padding:16px;box-shadow:0 6px 0 #7d0f19}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:5px 3px;border-top:1px solid #0c3b2e22;text-align:right}td:first-child,th:first-child{text-align:left}
+td img{width:46px;height:46px;border-radius:8px;vertical-align:middle;margin-right:8px;cursor:pointer;object-fit:cover}
+tr.out{opacity:.35}
+ol{text-align:left;font-size:14px;padding-left:40px;max-height:240px;overflow:auto}
+dialog{margin:auto;border:6px solid #c8202f;border-radius:24px;padding:20px;text-align:center;width:min(92vw,400px);background:#fffaf0;color:#23302b;font-family:Mitr,sans-serif}
+dialog::backdrop{background:#000b}dialog img{width:240px;height:240px;object-fit:contain}dialog b{display:block;font-size:28px;color:#c8202f}
+#msg{min-height:22px;color:#ffd666;font-size:14px}
+</style></head><body>
+<h1>🎄 วงล้อกิจกรรม Do&amp;Don't 🎁</h1><div id="msg" role="status"></div>
+<section id="login" class="box">
+ <div id="setup"><input id="token" type="password" placeholder="วาง GitHub Token (ตั้งครั้งเดียวต่อเครื่อง)">
+ <input id="repo" placeholder="ชื่อผู้ใช้/ชื่อ repo"></div>
+ <button class="red" data-go="play">🎡 เครื่องผู้เข้าร่วม (หมุนวงล้อ)</button>
+ <button class="green" data-go="team">📋 เครื่องทีมบูธ (ดูสต็อก)</button>
+</section>
+<section id="play" hidden><div class="wheel"><canvas id="c" width="720" height="720" aria-label="วงล้อสุ่มของรางวัล"></canvas><div class="pin"></div></div><button id="spin" class="red">หมุนวงล้อ</button></section>
+<section id="team" hidden><div class="box"><b id="left"></b><table><thead><tr><th>ของรางวัล (แตะรูปเพื่อเปลี่ยน)</th><th>เหลือ</th><th>โอกาสได้</th></tr></thead><tbody id="list"></tbody></table></div>
+<div class="box"><b>ผลที่สุ่มได้</b><ol id="hist" reversed></ol><button id="undo" class="green">ยกเลิกรอบล่าสุด</button><button id="reset" class="red">เริ่มใหม่ทั้งหมด</button></div></section>
+<button id="exit" hidden style="font-size:12px;opacity:.6;margin-top:30px">เปลี่ยนหน้าจอ</button>
+<input id="file" type="file" accept="image/*" hidden><dialog id="dlg"></dialog>
+<script>
+// [ชื่อ, จำนวน, หน่วย]
+const P=[['แปรงสีฟัน',2,'ชิ้น'],['กระจก',8,'ชิ้น'],['กระเป๋าใส่เหรียญ',8,'ชิ้น'],['หวี',6,'ชิ้น'],['กระเป๋าใบเล็ก',8,'ชิ้น'],['ผ้าเช็ดหน้า',12,'ชิ้น'],['กระเป๋าใบใหญ่',12,'ชิ้น'],['กระเป๋าใส่เครื่องสำอาง',8,'ชิ้น'],['ขนมเลย์',12,'ห่อ'],['ขนมคอนเน่',12,'ห่อ'],['ขนมสแน็คแจ็ค',12,'ห่อ'],['ขนม GO CHOCO',12,'ซอง'],['ขนมทิวลี่',12,'ซอง'],['ขนม OREO',13,'ซอง'],['ยำยำช้างน้อย',20,'ห่อ'],['น้ำส้ม',6,'ขวด'],['น้ำยาซักผ้า',12,'ซอง'],['ปากกา',30,'ด้าม'],['กระดาษโน้ต',30,'ชิ้น']];
+// ภาพวาดใหม่ (เวกเตอร์ คมทุกขนาด)
+const r=(x,y,w,h,f,o=8)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${o}" fill="${f}"/>`,
+o=(x,y,s,f)=>`<circle cx="${x}" cy="${y}" r="${s}" fill="${f}"/>`,
+d=(p,f)=>`<path d="${p}" fill="${f}"/>`,
+bow=(x,y)=>d(`M${x} ${y}l-13 -9v18zM${x} ${y}l13 -9v18z`,'#ff7bac')+o(x,y,4,'#e0457f'),
+star=(x,y)=>d(`M${x} ${y-10}l3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1z`,'#ffd666'),
+bag=(c,w,h)=>`<path d="M35 45q15-36 30 0" fill="none" stroke="#3b2a55" stroke-width="5"/>`+r(50-w/2,40,w,h,c,14)+r(50-w/2,50,w,6,'#3b2a55',0)+bow(50,53)+star(50,74),
+snack=(c,c2,t)=>d('M24 12l6 5 6-5 7 5 7-5 7 5 7-5 6 5 6-5v76l-6-5-6 5-7-5-7 5-7-5-7 5-6-5-6 5z',c)+o(50,50,20,c2)+`<text x="50" y="59" font-size="24" text-anchor="middle">${t}</text>`;
+const ART=[
+r(32,30,8,62,'#3aa0e0')+r(30,10,12,26,'#fff')+r(58,30,8,62,'#ff7bac')+r(56,10,12,26,'#fff'),
+r(44,62,12,32,'#7b5ea7')+o(50,40,32,'#7b5ea7')+o(50,40,24,'#cfeeff')+bow(50,72),
+o(50,58,32,'#5a3f86')+r(24,32,52,10,'#2e2140')+o(50,28,6,'#ffd666')+star(50,62),
+r(12,34,76,16,'#9b7fd0')+Array.from({length:12},(_,i)=>r(15+i*6,48,3,24,'#9b7fd0',1)).join(''),
+bag('#b79ce0',54,44),
+r(18,18,64,64,'#d9c8f2')+r(24,24,52,52,'#f6effd')+star(50,50)+bow(68,68),
+bag('#7b5ea7',76,54),
+r(12,34,76,48,'#e8b6d0',18)+r(12,42,76,5,'#5a3f86',0)+o(72,46,6,'#ffd666')+bow(46,66),
+snack('#2f9e44','#ffe066','🥔'),snack('#e8710a','#ffe8b0','🌽'),snack('#ffd43b','#fff','🍿'),
+r(38,8,14,80,'#8a4b25')+r(56,16,14,76,'#a35a2c')+d('M38 28l14-8v8l-14 8zM38 52l14-8v8l-14 8zM56 44l14-8v8l-14 8zM56 68l14-8v8l-14 8z','#f3d9a4'),
+r(16,30,68,40,'#f2b705')+r(24,38,52,9,'#5c2e12',3)+r(24,53,52,9,'#5c2e12',3),
+o(50,50,36,'#2b1c17')+`<circle cx="50" cy="50" r="24" fill="none" stroke="#7a5a4c" stroke-width="5" stroke-dasharray="5 5"/>`+o(50,50,9,'#5b4036'),
+snack('#f08c00','#fff3bf','🍜'),
+r(39,8,22,14,'#d9480f',3)+d('M38 22h24l10 18v48q0 6-6 6H34q-6 0-6-6V40z','#ffa62b')+r(28,48,44,22,'#fff',0)+o(50,59,9,'#ff8c1a'),
+r(24,10,52,80,'#4dabf7')+r(24,10,52,10,'#1971c2',0)+o(50,55,20,'#fff')+o(44,52,6,'#a5d8ff')+o(58,62,9,'#a5d8ff'),
+`<g transform="rotate(40 50 50)">`+r(42,8,16,66,'#1c7ed6')+r(42,8,16,16,'#0b4f8a',4)+d('M42 74h16l-8 20z','#adb5bd')+'</g>',
+r(20,14,60,74,'#fff3a3')+[32,45,58,71].map(y=>r(30,y,40,4,'#c9a227',2)).join('')+r(36,8,28,12,'#c8202f',3)
+].map(s=>'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 100 100">${s}</svg>`));
+
+const $=id=>document.getElementById(id),TAU=Math.PI*2,x=$('c').getContext('2d'),fresh=()=>({q:P.map(p=>p[1]),h:[],pv:0});
+const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k)||'';localStorage.setItem(k,v)}catch(e){return''}};
+let S=fresh(),custom={},pics=[],mode='',busy=false,rot=0,timer,shownPv=-1,editing=0;
+const src=i=>custom[i]||ART[i],say=t=>$('msg').textContent=t||'';
+function loadPics(){pics=P.map((p,i)=>{const m=new Image();m.onload=draw;m.src=src(i);return m})}
+// ---------- ฐานข้อมูลบน GitHub (branch: data) ----------
+async function gh(path,opt={}){
+ const res=await fetch('https://api.github.com/repos/'+$('repo').value.trim()+path,{cache:'no-store',...opt,headers:{Authorization:'Bearer '+$('token').value.trim(),Accept:'application/vnd.github+json'}});
+ if(res.status==401||res.status==403)throw Error('Token ไม่ถูกต้อง หมดอายุ หรือไม่มีสิทธิ์เขียน');
+ return res}
+async function branch(){
+ if((await gh('/git/ref/heads/data')).ok)return;
+ const info=await gh('');if(!info.ok)throw Error('ไม่พบ repo ตรวจชื่อ ผู้ใช้/repo');
+ const ref=await(await gh('/git/ref/heads/'+(await info.json()).default_branch)).json();
+ const made=await gh('/git/refs',{method:'POST',body:JSON.stringify({ref:'refs/heads/data',sha:ref.object.sha})});
+ if(!made.ok&&made.status!=422)throw Error('สร้างฐานข้อมูลไม่สำเร็จ')}
+async function read(f){
+ const res=await gh(`/contents/${f}?ref=data`);if(res.status==404)return{};
+ if(!res.ok)throw Error('อ่านข้อมูลไม่สำเร็จ');
+ const j=await res.json();return{data:JSON.parse(atob(j.content.replace(/\n/g,''))),sha:j.sha}}
+// อ่านค่าล่าสุด → แก้ → บันทึก ถ้ามีเครื่องอื่นบันทึกก่อนจะลองใหม่
+async function change(f,first,fn){
+ for(let n=0;n<4;n++){
+  const{data=first(),sha}=await read(f),out=fn(data);if(out===false)return data;
+  const res=await gh('/contents/'+f,{method:'PUT',body:JSON.stringify({message:'update '+f,branch:'data',sha,content:btoa(JSON.stringify(data))})});
+  if(res.ok)return data;
+  if(res.status!=409&&res.status!=422)break}
+ throw Error('บันทึกไม่สำเร็จ ลองอีกครั้ง')}
+async function sync(){
+ if(busy)return;
+ try{const{data=fresh()}=await read('stock.json');
+  if(data.pv!=shownPv){custom=(await read('pics.json')).data||{};shownPv=data.pv;loadPics()}
+  if(busy)return;S=data;say('');ui()}
+ catch(e){say('⚠️ '+(e.message||'ไม่มีอินเทอร์เน็ต'))}}
+// ---------- หน้าจอ ----------
+const total=()=>S.q.reduce((a,b)=>a+b,0);
+function draw(){
+ const t=total();x.clearRect(0,0,720,720);x.save();x.translate(360,360);
+ x.fillStyle='#8c1420';x.beginPath();x.arc(0,0,358,0,TAU);x.fill();x.save();x.rotate(rot-Math.PI/2);let a=0,n=0;
+ S.q.forEach((q,i)=>{if(!q)return;const w=q/t*TAU;
+  x.fillStyle=['#c8202f','#fffaf0','#1d6b4f','#ffd666'][n++%4];x.beginPath();x.moveTo(0,0);x.arc(0,0,334,a,a+w);x.fill();
+  const s=Math.min(90,w*262*.9);
+  if(s>14&&pics[i]?.complete){x.save();x.rotate(a+w/2);x.translate(272,0);x.rotate(Math.PI/2);x.fillStyle='#fff';x.beginPath();x.arc(0,0,s/2+2,0,TAU);x.fill();x.drawImage(pics[i],-s*.4,-s*.4,s*.8,s*.8);x.restore()}
+  a+=w});
+ x.restore();x.fillStyle='#fffaf0';x.beginPath();x.arc(0,0,70,0,TAU);x.fill();x.font='72px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('🎅',0,6);x.restore()}
+function ui(){
+ const t=total();
+ $('left').textContent=`เหลือ ${t} จาก ${P.reduce((a,p)=>a+p[1],0)}`;
+ $('list').innerHTML=P.map((p,i)=>`<tr class="${S.q[i]?'':'out'}"><td><img data-i="${i}" src="${src(i)}" alt="">${p[0]}</td><td>${S.q[i]} ${p[2]}</td><td>${(t?S.q[i]/t*100:0).toFixed(2)}%</td></tr>`).join('');
+ $('hist').innerHTML=S.h.map(h=>`<li>${h.t} น. ${P[h.i][0]}</li>`).reverse().join('');
+ $('spin').disabled=busy||!t;$('spin').textContent=t?'หมุนวงล้อ':'ของรางวัลหมดแล้ว';$('undo').disabled=!S.h.length;draw()}
+function rand(n){const a=new Uint32Array(1),m=Math.floor(4294967296/n)*n;do crypto.getRandomValues(a);while(a[0]>=m);return a[0]%n}
+$('spin').onclick=async()=>{
+ if(busy)return;busy=true;$('spin').disabled=true;say('กำลังสุ่ม...');
+ let win,before;
+ try{await change('stock.json',fresh,s=>{
+   let t=s.q.reduce((a,b)=>a+b,0);before={...s,q:[...s.q]};win=undefined;if(!t)return false;
+   let k=rand(t);win=0;while(k>=s.q[win])k-=s.q[win++];
+   s.q[win]--;s.h.push({i:win,t:new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'})})})}
+ catch(e){busy=false;ui();return say('⚠️ '+(e.message||'ไม่มีอินเทอร์เน็ต'))}
+ if(win===undefined){busy=false;S=before;return ui()}
+ S=before;say('');draw();
+ const t=total(),acc=S.q.slice(0,win).reduce((a,b)=>a+b,0),to=TAU*7-(acc+S.q[win]*(.15+Math.random()*.7))/t*TAU,from=rot%TAU,start=performance.now();
+ const step=now=>{const k=Math.max(0,Math.min(1,(now-start)/5000));rot=from+(to-from)*(1-Math.pow(1-k,4));draw();if(k<1)return requestAnimationFrame(step);
+  $('dlg').innerHTML=`<div>ยินดีด้วย คุณได้รับ</div><img src="${src(win)}" alt=""><b>${P[win][0]}</b><div>จำนวน 1 ${P[win][2]}</div><button class="green" onclick="dlg.close()">รับของรางวัลแล้ว</button>`;$('dlg').showModal()};
+ requestAnimationFrame(step)};
+$('dlg').onclose=()=>{busy=false;rot=0;sync()};
+async function edit(fn){busy=true;say('กำลังบันทึก...');try{S=await change('stock.json',fresh,fn);say('บันทึกแล้ว')}catch(e){say('⚠️ '+e.message)}busy=false;ui()}
+$('undo').onclick=()=>{const last=S.h.at(-1);if(last&&confirm(`คืน "${P[last.i][0]}" เข้าสต็อก?`))edit(s=>{const h=s.h.pop();if(!h)return false;s.q[h.i]++})};
+$('reset').onclick=()=>{if(confirm('ล้างผลสุ่มและคืนของรางวัลครบทุกเครื่อง?'))edit(s=>{Object.assign(s,{q:fresh().q,h:[]})})};
+$('list').onclick=e=>{if(e.target.dataset.i){editing=+e.target.dataset.i;$('file').click()}};
+$('file').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;busy=true;say('กำลังอัปโหลดรูป...');
+ try{const b=await createImageBitmap(f),c=document.createElement('canvas'),m=Math.min(b.width,b.height);c.width=c.height=300;
+  c.getContext('2d').drawImage(b,(b.width-m)/2,(b.height-m)/2,m,m,0,0,300,300);const u=c.toDataURL('image/jpeg',.8);
+  await change('pics.json',()=>({}),p=>{p[editing]=u});await change('stock.json',fresh,s=>{s.pv++})}
+ catch(err){say('⚠️ เปลี่ยนรูปไม่สำเร็จ')}
+ e.target.value='';busy=false;sync()};
+async function go(m){
+ if(!$('token').value.trim()||!$('repo').value.includes('/'))return say('กรุณาใส่ Token และ ชื่อผู้ใช้/repo');
+ say('กำลังเชื่อมต่อ...');
+ try{await branch()}catch(e){return say('⚠️ '+e.message)}
+ LS('dd_token',$('token').value.trim());LS('dd_repo',$('repo').value.trim());LS('dd_mode',m);
+ mode=m;$('login').hidden=true;$(m).hidden=false;$('exit').hidden=false;shownPv=-1;await sync();
+ clearInterval(timer);timer=setInterval(sync,m=='team'?5000:10000)}
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
+$('exit').onclick=()=>{if(busy)return;clearInterval(timer);LS('dd_mode','');$(mode).hidden=true;$('exit').hidden=true;$('login').hidden=false;$('setup').hidden=false;say('')};
+$('token').value=LS('dd_token');
+$('repo').value=LS('dd_repo')||(location.hostname.endsWith('github.io')?location.hostname.split('.')[0]+'/'+location.pathname.split('/')[1]:'');
+$('setup').hidden=!!($('token').value&&$('repo').value);
+loadPics();if(LS('dd_mode'))go(LS('dd_mode'));
+</script></body></html>
