@@ -26,6 +26,20 @@ dialog::backdrop{background:#000b}dialog img{width:240px;height:240px;object-fit
 .drawn li{display:flex;gap:10px;align-items:center;padding:6px 2px;border-top:1px solid #0c3b2e22;font-size:14px}
 .drawn img{width:44px;height:44px;border-radius:8px;background:#fff;object-fit:contain;flex:none}.drawn small{display:block;opacity:.65}
 .drawn li:first-child{background:#ffd66655}
+.tabs{display:none}button{touch-action:manipulation;min-height:44px}
+.wheel{width:min(100%,600px,max(240px,100dvh - 230px));min-width:0}
+@media(max-width:759px){
+h1{font-size:clamp(19px,5.8vw,28px);padding:10px 0 2px}#msg{font-size:13px}.pin{top:-8px;border-width:14px 14px 0;border-top-width:30px}
+.box{padding:12px;margin:10px auto}input{padding:13px}
+#login button,#team .box>button{width:100%;margin:6px 0;padding:14px}
+#spin{width:100%;font-size:26px;min-height:62px;margin:2px 0 8px}
+.drawn{max-height:none}
+.tabs{display:flex;gap:8px;position:sticky;top:env(safe-area-inset-top,0px);z-index:2;background:#0c3b2e;padding:6px 0}
+.tabs button{flex:1;margin:0;background:#ffffff22;color:#fff}.tabs button.on{background:#ffd666;color:#0c3b2e}
+#team:not(.hist) .cols>.box:last-child,#team.hist .cols>.box:first-child{display:none}
+table{font-size:14px}td{padding:8px 3px}td img{width:44px;height:44px}
+dialog{width:94vw;padding:18px 14px}dialog img{width:min(62vw,240px);height:min(62vw,240px)}dialog button{width:100%;padding:16px;margin:14px 0 0}
+}
 </style></head><body>
 <h1>🎄 วงล้อกิจกรรม Do&amp;Don't 🎁</h1><div id="msg" role="status"></div>
 <section id="login" class="box">
@@ -35,7 +49,7 @@ dialog::backdrop{background:#000b}dialog img{width:240px;height:240px;object-fit
  <button class="green" data-go="team">📋 เครื่องทีมบูธ (ดูสต็อก)</button>
 </section>
 <section id="play" hidden><div class="cols"><div><div class="wheel"><canvas id="c" width="720" height="720" aria-label="วงล้อสุ่มของรางวัล"></canvas><div class="pin"></div></div><button id="spin" class="red">หมุนวงล้อ</button></div><aside class="box"><b class="count"></b><ul class="drawn"></ul></aside></div></section>
-<section id="team" hidden><div class="cols"><div class="box"><b id="left"></b><table><thead><tr><th>ของรางวัล (แตะรูปเพื่อเปลี่ยน)</th><th>เหลือ</th><th>โอกาสได้</th></tr></thead><tbody id="list"></tbody></table></div>
+<section id="team" hidden><div class="tabs"><button class="on">คงเหลือ</button><button>ออกแล้ว</button></div><div class="cols"><div class="box"><b id="left"></b><table><thead><tr><th>ของรางวัล (แตะรูปเพื่อเปลี่ยน)</th><th>เหลือ</th><th>โอกาสได้</th></tr></thead><tbody id="list"></tbody></table></div>
 <div class="box"><b class="count"></b><ul class="drawn"></ul><button id="undo" class="green">ยกเลิกรอบล่าสุด</button><button id="reset" class="red">เริ่มใหม่ทั้งหมด</button></div></div></section>
 <button id="exit" hidden style="font-size:12px;opacity:.6;margin-top:30px">เปลี่ยนหน้าจอ</button>
 <input id="file" type="file" accept="image/*" hidden><dialog id="dlg"></dialog>
@@ -81,7 +95,7 @@ const src=i=>custom[i]||ART[i],say=t=>$('msg').textContent=t||'';
 function loadPics(){pics=P.map((p,i)=>{const m=new Image();m.onload=draw;m.src=src(i);return m})}
 // ---------- ฐานข้อมูลบน GitHub (branch: data) ----------
 async function gh(path,opt={}){
- const res=await fetch('https://api.github.com/repos/'+$('repo').value.trim()+path,{cache:'no-store',...opt,headers:{Authorization:'Bearer '+$('token').value.trim(),Accept:'application/vnd.github+json'}});
+ const res=await fetch('https://api.github.com/repos/'+$('repo').value.trim()+path,{cache:'no-store',signal:AbortSignal.timeout(8000),...opt,headers:{Authorization:'Bearer '+$('token').value.trim(),Accept:'application/vnd.github+json'}});
  if(res.status==401||res.status==403)throw Error('Token ไม่ถูกต้อง หมดอายุ หรือไม่มีสิทธิ์เขียน');
  return res}
 async function branch(){
@@ -90,22 +104,25 @@ async function branch(){
  const ref=await(await gh('/git/ref/heads/'+(await info.json()).default_branch)).json();
  const made=await gh('/git/refs',{method:'POST',body:JSON.stringify({ref:'refs/heads/data',sha:ref.object.sha})});
  if(!made.ok&&made.status!=422)throw Error('สร้างฐานข้อมูลไม่สำเร็จ')}
+const cache={};
 async function read(f){
  const res=await gh(`/contents/${f}?ref=data`);if(res.status==404)return{};
  if(!res.ok)throw Error('อ่านข้อมูลไม่สำเร็จ');
- const j=await res.json();if(!j.content)j.content=(await(await gh('/git/blobs/'+j.sha)).json()).content;return{data:JSON.parse(atob(j.content.replace(/\n/g,''))),sha:j.sha}}
+ const j=await res.json();if(!j.content)j.content=(await(await gh('/git/blobs/'+j.sha)).json()).content;const s=atob(j.content.replace(/\n/g,''));cache[f]={s,sha:j.sha};return{data:JSON.parse(s),sha:j.sha}}
 // อ่านค่าล่าสุด → แก้ → บันทึก ถ้ามีเครื่องอื่นบันทึกก่อนจะลองใหม่
 async function change(f,first,fn){
  for(let n=0;n<4;n++){
-  const{data=first(),sha}=await read(f),out=fn(data);if(out===false)return data;
+  const c=n==0&&cache[f],{data=first(),sha}=c?{data:JSON.parse(c.s),sha:c.sha}:await read(f),out=fn(data);if(out===false){if(c)continue;return data}
   const res=await gh('/contents/'+f,{method:'PUT',body:JSON.stringify({message:'update '+f,branch:'data',sha,content:btoa(JSON.stringify(data))})});
-  if(res.ok)return data;
+  if(res.ok){cache[f]={s:JSON.stringify(data),sha:(await res.json()).content.sha};return data}
+  delete cache[f];
   if(res.status!=409&&res.status!=422)break}
  throw Error('บันทึกไม่สำเร็จ ลองอีกครั้ง')}
 async function sync(){
  if(busy)return;
  try{const{data=fresh()}=await read('stock.json');
-  if(data.pv!=shownPv){custom=(await read('pics.json')).data||{};shownPv=data.pv;loadPics()}
+  if(data.pv!=shownPv){shownPv=data.pv;read('pics.json').then(v=>{custom=v.data||{};LS('dd_pics',JSON.stringify(custom));loadPics();ui()}).catch(()=>shownPv=-1)}
+  LS('dd_stock',JSON.stringify(data));
   if(busy)return;S=data;say('');ui()}
  catch(e){say('⚠️ '+(e.message||'ไม่มีอินเทอร์เน็ต'))}}
 // ---------- หน้าจอ ----------
@@ -154,27 +171,30 @@ $('file').onchange=async e=>{
  e.target.value='';busy=false;sync()};
 // ย่อให้เห็นครบทั้งภาพ ลบพื้นหลังสีเรียบรอบขอบเป็นสีขาว แล้วบันทึกเป็น PNG
 async function toPng(f){
- const b=await createImageBitmap(f),k=220/Math.max(b.width,b.height),w=Math.max(1,Math.round(b.width*k)),ht=Math.max(1,Math.round(b.height*k)),
- a=document.createElement('canvas'),c=document.createElement('canvas');a.width=w;a.height=ht;c.width=c.height=240;
+ const b=await createImageBitmap(f),k=170/Math.max(b.width,b.height),w=Math.max(1,Math.round(b.width*k)),ht=Math.max(1,Math.round(b.height*k)),
+ a=document.createElement('canvas'),c=document.createElement('canvas');a.width=w;a.height=ht;c.width=c.height=180;
  const g=a.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,ht);g.drawImage(b,0,0,w,ht);
  const im=g.getImageData(0,0,w,ht),p=im.data,ref=[p[0],p[1],p[2]],seen=new Uint8Array(w*ht),st=[];
  for(let i=0;i<w;i++)st.push(i,(ht-1)*w+i);for(let i=0;i<ht;i++)st.push(i*w,i*w+w-1);
  while(st.length){const i=st.pop();if(seen[i])continue;seen[i]=1;const j=i*4;
   if(Math.hypot(p[j]-ref[0],p[j+1]-ref[1],p[j+2]-ref[2])>36)continue;p[j]=p[j+1]=p[j+2]=255;
   if(i%w)st.push(i-1);if(i%w<w-1)st.push(i+1);if(i>=w)st.push(i-w);if(i<w*(ht-1))st.push(i+w)}
- g.putImageData(im,0,0);const d=c.getContext('2d');d.fillStyle='#fff';d.fillRect(0,0,240,240);d.drawImage(a,(240-w)/2,(240-ht)/2);
+ g.putImageData(im,0,0);const d=c.getContext('2d');d.fillStyle='#fff';d.fillRect(0,0,180,180);d.drawImage(a,(180-w)/2,(180-ht)/2);
  return c.toDataURL('image/png')}
 async function go(m){
  if(!$('token').value.trim()||!$('repo').value.includes('/'))return say('กรุณาใส่ Token และ ชื่อผู้ใช้/repo');
- say('กำลังเชื่อมต่อ...');
- try{await branch()}catch(e){return say('⚠️ '+e.message)}
+ const repo=$('repo').value.trim();
+ if(LS('dd_ready')!=repo){say('กำลังเชื่อมต่อ...');try{await branch()}catch(e){return say('⚠️ '+e.message)}LS('dd_ready',repo)}
+ try{S=JSON.parse(LS('dd_stock'))||S;custom=JSON.parse(LS('dd_pics'))||custom}catch(e){}
+ say('กำลังอัปเดตข้อมูล...');
  LS('dd_token',$('token').value.trim());LS('dd_repo',$('repo').value.trim());LS('dd_mode',m);
- mode=m;$('login').hidden=true;$(m).hidden=false;$('exit').hidden=false;shownPv=-1;await sync();
+ mode=m;$('login').hidden=true;$(m).hidden=false;$('exit').hidden=false;shownPv=-1;loadPics();ui();sync();
  clearInterval(timer);timer=setInterval(sync,m=='team'?5000:10000)}
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
 $('exit').onclick=()=>{if(busy)return;clearInterval(timer);LS('dd_mode','');$(mode).hidden=true;$('exit').hidden=true;$('login').hidden=false;$('setup').hidden=false;say('')};
 $('token').value=LS('dd_token');
 $('repo').value=LS('dd_repo')||(location.hostname.endsWith('github.io')?location.hostname.split('.')[0]+'/'+location.pathname.split('/')[1]:'');
 $('setup').hidden=!!($('token').value&&$('repo').value);
+document.querySelectorAll('.tabs button').forEach((b,n,all)=>b.onclick=()=>{$('team').classList.toggle('hist',n==1);all.forEach(a=>a.classList.toggle('on',a==b))});
 loadPics();if(LS('dd_mode'))go(LS('dd_mode'));
 </script></body></html>
