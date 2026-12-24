@@ -128,7 +128,7 @@ function draw(){
  const t=total();x.clearRect(0,0,720,720);x.save();x.translate(360,360);
  x.fillStyle='#8c1420';x.beginPath();x.arc(0,0,358,0,TAU);x.fill();x.save();x.rotate(rot-Math.PI/2);let a=0,n=0;
  S.q.forEach((q,i)=>{if(!q)return;const w=q/t*TAU;
-  x.fillStyle=['#c8202f','#fffaf0','#1d6b4f','#ffd666'][n++%4];x.beginPath();x.moveTo(0,0);x.arc(0,0,334,a,a+w);x.fill();
+  const k=n==S.q.filter(Boolean).length-1&&n&&n%4==0?2:n%4;n++;x.fillStyle=['#c8202f','#fffaf0','#1d6b4f','#ffd666'][k];x.beginPath();x.moveTo(0,0);x.arc(0,0,334,a,a+w);x.fill();x.strokeStyle='#8c1420';x.lineWidth=3;x.stroke();
   const s=Math.min(90,w*262*.9);
   if(s>14&&pics[i]?.complete){x.save();x.rotate(a+w/2);x.translate(272,0);x.rotate(Math.PI/2);x.fillStyle='#fff';x.beginPath();x.arc(0,0,s/2+2,0,TAU);x.fill();x.clip();x.drawImage(pics[i],-s*.37,-s*.37,s*.74,s*.74);x.restore()}
   a+=w});
