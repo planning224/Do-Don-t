@@ -40,6 +40,21 @@ dialog{width:94vw;padding:18px 14px}dialog img{width:min(62vw,240px);height:min(
 #qr{width:min(94vw,620px)}#qrimg{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;margin:12px 0}#qrimg>div{width:250px;background:#fff;border-radius:12px;padding:8px;font-weight:500}#qrimg svg{display:block;width:100%;height:auto}
 @media print{@page{margin:12mm}body{background:#fff;padding:0}body>:not(#qr){display:none!important}#qr{position:static;width:100%;max-width:none;max-height:none;border:0;padding:0;overflow:visible;background:#fff}#qr::backdrop{display:none}#qr button{display:none}#qrimg{flex-wrap:nowrap}#qrimg>div{width:80mm;border:1px solid #999}}
 #login[hidden]+#lqr{display:none}#lqr{max-width:340px}#lqrimg{background:#fff;border-radius:12px;margin:8px 0}#lqrimg svg{display:block;width:100%;height:auto}#lqrurl{opacity:.65;word-break:break-all}
+/* แท็บเล็ต (จอสัมผัสกว้าง 600px ขึ้นไป) */
+@media(min-width:600px) and (pointer:coarse){
+h1{font-size:30px;padding:10px 0 2px}button{font-size:19px;min-height:52px}
+#team .box,#login{max-width:860px}table{font-size:17px}td,th{padding:9px 6px}td img{width:56px;height:56px}
+summary{font-size:17px}input,select{font-size:17px!important}.drawn li{font-size:16px}
+#spin{font-size:30px;min-height:66px;margin:4px 0}dialog{width:min(80vw,480px)}
+}
+@media(min-width:600px) and (pointer:coarse) and (orientation:portrait){
+#play .cols{grid-template-columns:1fr;max-width:720px;gap:0}
+.wheel{width:min(100%,100dvh - 470px)}#play .drawn{max-height:22dvh;overflow:auto}
+}
+@media(min-width:600px) and (pointer:coarse) and (orientation:landscape){
+#play .cols{grid-template-columns:minmax(0,1fr) 320px;max-width:1200px}
+.wheel{width:min(100%,100dvh - 220px)}#play .drawn{max-height:calc(100dvh - 210px);overflow:auto}
+}
 </style></head><body>
 <h1>🎄 วงล้อกิจกรรม Do&amp;Don't 🎁</h1><div id="msg" role="status"></div>
 <section id="login" class="box">
